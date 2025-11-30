@@ -1,4 +1,4 @@
-spring.application.name=Aplikasi UI SpringBoot
+`spring.application.name=Aplikasi UI SpringBoot
 
 # Datasource
 spring.datasource.url=jdbc:postgresql://localhost:5432/db_pbo_app
@@ -56,3 +56,4 @@ logging.level.org.delcom=INFO
 
 # ANSI Color (opsional)
 spring.output.ansi.enabled=ALWAYS
+`
