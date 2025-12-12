@@ -1,14 +1,21 @@
 package org.delcom.app.utils;
 
 public class ConstUtil {
-    public static final String KEY_AUTH_TOKEN = "AUTH_TOKEN";
-    public static final String KEY_USER_ID = "USER_ID";
-
-    public static final String TEMPLATE_PAGES_AUTH_LOGIN = "pages/auth/login";
-    public static final String TEMPLATE_PAGES_AUTH_REGISTER = "pages/auth/register";
-    public static final String TEMPLATE_PAGES_HOME = "pages/home";
-    public static final String TEMPLATE_PAGES_TODOS_DETAIL = "pages/todos/detail";
     
-    // --- TAMBAHKAN BARIS INI ---
-    public static final String TEMPLATE_PAGES_CASHFLOW_INDEX = "pages/cash-flows/index";
+    // Pesan Response Standar
+    public static final String MSG_SUCCESS = "Berhasil memproses permintaan";
+    public static final String MSG_ERROR = "Terjadi kesalahan pada server";
+    public static final String MSG_DATA_NOT_FOUND = "Data tidak ditemukan";
+    
+    // Role (Hanya untuk referensi String jika dibutuhkan di Controller)
+    public static final String ROLE_ADMIN = "ADMIN";
+    public static final String ROLE_PANITIA = "PANITIA";
+    public static final String ROLE_MAHASISWA = "MAHASISWA";
+
+    // Format Tanggal (Untuk konsistensi)
+    public static final String DATE_FORMAT_INDO = "dd-MM-yyyy HH:mm";
+
+    private ConstUtil() {
+        // Private constructor agar class ini tidak bisa di-new
+    }
 }

@@ -1,113 +1,96 @@
 package org.delcom.app.services;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-
+import org.delcom.app.dto.LoginForm;
+import org.delcom.app.dto.RegisterForm;
+import org.delcom.app.entities.Role;
 import org.delcom.app.entities.User;
 import org.delcom.app.repositories.UserRepository;
-import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.mockito.Mockito;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.crypto.password.PasswordEncoder;
 
-public class UserServiceTests {
+import java.util.Optional;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
+
+@ExtendWith(MockitoExtension.class)
+class UserServiceTests {
+
+    @Mock
+    private UserRepository userRepository;
+
+    @Mock
+    private PasswordEncoder passwordEncoder;
+
+    @InjectMocks
+    private UserService userService;
+
+    // ============================
+    //       REGISTER TEST
+    // ============================
     @Test
-    @DisplayName("Berbagai pengujian UserService")
-    public void testVariousUserService() {
-        User user = new User("Test User", "testuser@example.com", "password123");
+    void testRegister_Success() {
+        // Setup Form
+        RegisterForm form = new RegisterForm();
+        form.setName("User Baru");
+        form.setEmail("baru@test.com");
+        form.setPassword("plainpass");
+        form.setRole(Role.MAHASISWA);
 
-        // Membuat user repository palsu
-        UserRepository userRepository = Mockito.mock(UserRepository.class);
+        // Mocking
+        when(userRepository.existsByEmail(form.getEmail())).thenReturn(false);
 
-        // Membuat instance UserService dengan repository palsu
-        UserService userService = new UserService(userRepository);
-        assertTrue(userService != null);
+        // PasswordEncoder.encode menghasilkan hash yang kita kontrol
+        when(passwordEncoder.encode("plainpass")).thenReturn("hashed_secret_pass");
 
-        // Menguji createUser
-        {
-            Mockito.when(userRepository.save(Mockito.any(User.class))).thenReturn(user);
+        when(userRepository.save(any(User.class))).thenAnswer(invocation -> {
+            User savedUser = invocation.getArgument(0);
+            savedUser.setId(java.util.UUID.randomUUID());
+            return savedUser;
+        });
 
-            User result = userService.createUser(user.getName(), user.getEmail(), user.getPassword());
-            assertTrue(result != null);
-            assertEquals(user.getName(), result.getName());
-            assertEquals(user.getEmail(), result.getEmail());
-            assertEquals(user.getPassword(), result.getPassword());
-        }
+        // Action
+        User result = userService.register(form);
 
-        // Menguji getUserByEmail dengan email yang ada
-        {
-            Mockito.when(userRepository.findFirstByEmail(user.getEmail()))
-                    .thenReturn(java.util.Optional.of(user));
+        // Assert
+        assertNotNull(result);
+        assertEquals(Role.MAHASISWA, result.getRole());
+        assertEquals("baru@test.com", result.getEmail());
 
-            User result = userService.getUserByEmail(user.getEmail());
-            assertTrue(result != null);
-            assertEquals(user.getEmail(), result.getEmail());
-        }
+        // ⛔ Jangan assertEquals hash BCM langsung → gunakan matches()
+        when(passwordEncoder.matches("plainpass", "hashed_secret_pass"))
+                .thenReturn(true);
 
-        // Menguji getUserByEmail dengan email yang tidak ada
-        {
-            Mockito.when(userRepository.findFirstByEmail("notfound@example.com"))
-                    .thenReturn(java.util.Optional.empty());
+        assertTrue(passwordEncoder.matches("plainpass", result.getPassword()));
+    }
 
-            User result = userService.getUserByEmail("notfound@example.com");
-            assertTrue(result == null);
-        }
+    // ============================
+    //         LOGIN TEST
+    // ============================
+    @Test
+    void testLogin_Success() {
+        LoginForm form = new LoginForm();
+        form.setEmail("admin@test.com");
+        form.setPassword("admin123");
 
-        // Menguji getUserById dengan ID yang ada
-        {
-            Mockito.when(userRepository.findById(user.getId()))
-                    .thenReturn(java.util.Optional.of(user));
+        User mockUser = new User();
+        mockUser.setEmail("admin@test.com");
+        mockUser.setPassword("hashed_admin123");
 
-            User result = userService.getUserById(user.getId());
-            assertTrue(result != null);
-            assertEquals(user.getId(), result.getId());
-        }
+        when(userRepository.findByEmail(form.getEmail()))
+                .thenReturn(Optional.of(mockUser));
 
-        // Menguji getUserById dengan ID yang tidak ada
-        {
-            Mockito.when(userRepository.findById(Mockito.any()))
-                    .thenReturn(java.util.Optional.empty());
+        when(passwordEncoder.matches("admin123", "hashed_admin123"))
+                .thenReturn(true);
 
-            User result = userService.getUserById(java.util.UUID.randomUUID());
-            assertTrue(result == null);
-        }
+        User result = userService.login(form);
 
-        // Menguji updateUser dengan ID yang ada
-        {
-            Mockito.when(userRepository.findById(user.getId()))
-                    .thenReturn(java.util.Optional.of(user));
-            Mockito.when(userRepository.save(Mockito.any(User.class))).thenReturn(user);
-
-            User result = userService.updateUser(user.getId(), "Updated Name", "updated@example.com");
-            assertTrue(result != null);
-            assertEquals("Updated Name", result.getName());
-            assertEquals("updated@example.com", result.getEmail());
-        }
-
-        // Menguji updateUser dengan ID yang tidak ada
-        {
-            Mockito.when(userRepository.findById(Mockito.any()))
-                    .thenReturn(java.util.Optional.empty());
-            User result = userService.updateUser(java.util.UUID.randomUUID(), "Name", "email@example.com");
-            assertTrue(result == null);
-        }
-
-        // Menguji updatePassword dengan ID yang ada
-        {
-            Mockito.when(userRepository.findById(user.getId()))
-                    .thenReturn(java.util.Optional.of(user));
-            Mockito.when(userRepository.save(Mockito.any(User.class))).thenReturn(user);
-
-            User result = userService.updatePassword(user.getId(), "newpassword123");
-            assertTrue(result != null);
-            assertEquals("newpassword123", result.getPassword());
-        }
-
-        // Menguji updatePassword dengan ID yang tidak ada
-        {
-            Mockito.when(userRepository.findById(Mockito.any()))
-                    .thenReturn(java.util.Optional.empty());
-            User result = userService.updatePassword(java.util.UUID.randomUUID(), "newpassword123");
-            assertTrue(result == null);
-        }
+        assertNotNull(result);
+        assertEquals("admin@test.com", result.getEmail());
     }
 }

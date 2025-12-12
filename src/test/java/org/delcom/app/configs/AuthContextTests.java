@@ -1,32 +1,36 @@
 package org.delcom.app.configs;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-
+import org.delcom.app.entities.Role;
 import org.delcom.app.entities.User;
-import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
 
-public class AuthContextTests {
+class AuthContextTests {
+
     @Test
-    @DisplayName("Membuat instance kelas AuthContext dengan benar")
-    void testMembuatInstanceKelasAuthContextDenganBenar() {
-        AuthContext authContext = new AuthContext();
+    void testSetAndGetCurrentUser() {
+        // 1. Siapkan User Dummy
+        User user = new User();
+        user.setName("Budi");
+        user.setEmail("budi@kampus.ac.id");
+        user.setRole(Role.MAHASISWA);
 
-        // Menguji dengan data user tersedia
-        {
-            User user = new User("Abdullah Ubaid", "test@example.com", "123456");
-            authContext.setAuthUser(user);
+        // 2. Simpan ke Context
+        AuthContext context = new AuthContext();
+        context.setCurrentUser(user);
 
-            assertEquals(user, authContext.getAuthUser());
-            assertTrue(authContext.isAuthenticated());
-        }
+        // 3. Cek apakah tersimpan
+        assertTrue(context.isAuthenticated());
+        assertNotNull(context.getCurrentUser());
+        assertEquals("Budi", context.getCurrentUser().getName());
+        assertEquals(Role.MAHASISWA, context.getCurrentUser().getRole());
+    }
 
-        // Menguji dengan data user kosong
-        {
-            authContext.setAuthUser(null);
-            assertTrue(!authContext.isAuthenticated());
-        }
-
+    @Test
+    void testUnauthenticated() {
+        AuthContext context = new AuthContext();
+        // Belum set user
+        assertFalse(context.isAuthenticated());
+        assertNull(context.getCurrentUser());
     }
 }

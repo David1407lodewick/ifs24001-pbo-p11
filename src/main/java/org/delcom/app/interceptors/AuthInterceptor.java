@@ -1,105 +1,58 @@
 package org.delcom.app.interceptors;
 
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import org.delcom.app.configs.AuthContext;
 import org.delcom.app.entities.AuthToken;
 import org.delcom.app.entities.User;
+import org.delcom.app.repositories.UserRepository;
 import org.delcom.app.services.AuthTokenService;
-import org.delcom.app.services.UserService;
-import org.delcom.app.utils.JwtUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.HandlerInterceptor;
-
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
-
-import java.util.UUID;
 
 @Component
 public class AuthInterceptor implements HandlerInterceptor {
 
     @Autowired
-    protected AuthContext authContext;
+    private AuthTokenService authTokenService;
 
     @Autowired
-    protected AuthTokenService authTokenService;
+    private UserRepository userRepository;
 
     @Autowired
-    protected UserService userService;
+    private AuthContext authContext;
 
     @Override
-    public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler)
-            throws Exception {
-        // Skip auth untuk endpoint public
-        if (isPublicEndpoint(request)) {
-            return true;
+    public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws Exception {
+        
+        // 1. Ambil Header Authorization
+        String authHeader = request.getHeader("Authorization");
+
+        // 2. Cek apakah formatnya "Bearer <token>"
+        if (authHeader != null && authHeader.startsWith("Bearer ")) {
+            String tokenString = authHeader.substring(7); // Hapus kata "Bearer "
+
+            // 3. Validasi Token via Service
+            AuthToken authToken = authTokenService.validateToken(tokenString);
+
+            if (authToken != null) {
+                // 4. Jika Token Valid, ambil data User dari Database
+                User user = userRepository.findById(authToken.getUserId()).orElse(null);
+
+                if (user != null) {
+                    // 5. Simpan User ke AuthContext (Session sementara per request)
+                    authContext.setCurrentUser(user);
+                    
+                    // Opsional: Simpan juga ID di attribute agar mudah diakses jika perlu
+                    request.setAttribute("X-User-Id", user.getId());
+                }
+            }
         }
-
-        // Ambil bearer token dari header
-        String rawAuthToken = request.getHeader("Authorization");
-        String token = extractToken(rawAuthToken);
-
-        // Validasi token
-        if (token == null || token.isEmpty()) {
-            sendErrorResponse(response, 401, "Token autentikasi tidak ditemukan");
-            return false;
-        }
-
-        // Validasi format token JWT
-        if (!JwtUtil.validateToken(token, true)) {
-            sendErrorResponse(response, 401, "Token autentikasi tidak valid");
-            return false;
-        }
-
-        // Ekstrak userId dari token
-        UUID userId = JwtUtil.extractUserId(token);
-        if (userId == null) {
-            sendErrorResponse(response, 401, "Format token autentikasi tidak valid");
-            return false;
-        }
-
-        // Cari token di database
-        AuthToken authToken = authTokenService.findUserToken(userId, token);
-        if (authToken == null) {
-            sendErrorResponse(response, 401, "Token autentikasi sudah expired");
-            return false;
-        }
-
-        // Ambil data user
-        User authUser = userService.getUserById(authToken.getUserId());
-        if (authUser == null) {
-            sendErrorResponse(response, 404, "User tidak ditemukan");
-            return false;
-        }
-
-        // Set user ke auth context
-        authContext.setAuthUser(authUser);
+        
+        // Return true artinya request diteruskan ke Controller.
+        // Kita return true meskipun tidak ada token, karena validasi "Boleh masuk atau tidak"
+        // diatur oleh SecurityConfig atau logika di dalam Controller masing-masing.
         return true;
-    }
-
-    private String extractToken(String rawAuthToken) {
-        if (rawAuthToken != null && rawAuthToken.startsWith("Bearer ")) {
-            return rawAuthToken.substring(7); // hapus "Bearer "
-        }
-        return null;
-    }
-
-    private boolean isPublicEndpoint(HttpServletRequest request) {
-        String path = request.getRequestURI();
-        // String method = request.getMethod();
-
-        // Endpoint public yang tidak perlu auth
-        return path.startsWith("/api/auth") || path.equals("/error");
-    }
-
-    private void sendErrorResponse(HttpServletResponse response, int status, String message) throws Exception {
-        response.setStatus(status);
-        response.setContentType("application/json");
-        response.setCharacterEncoding("UTF-8");
-
-        String jsonResponse = String.format(
-                "{\"status\":\"fail\",\"message\":\"%s\",\"data\":null}",
-                message);
-        response.getWriter().write(jsonResponse);
     }
 }

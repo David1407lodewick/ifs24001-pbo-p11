@@ -1,56 +1,64 @@
 package org.delcom.app.services;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-
-import java.util.UUID;
-
 import org.delcom.app.entities.AuthToken;
 import org.delcom.app.repositories.AuthTokenRepository;
-import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.mockito.Mockito;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
 
-public class AuthTokenServiceTests {
+import java.time.LocalDateTime;
+import java.util.Optional;
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
+
+@ExtendWith(MockitoExtension.class)
+class AuthTokenServiceTests {
+
+    @Mock
+    private AuthTokenRepository authTokenRepository;
+
+    @InjectMocks
+    private AuthTokenService authTokenService;
+
     @Test
-    @DisplayName("Berbagai pengujian AuthToken")
-    public void testVariousAuthToken() {
+    void testCreateToken() {
         UUID userId = UUID.randomUUID();
-        AuthToken authToken = new AuthToken(userId, "token");
 
-        // Membuat user repository palsu
-        AuthTokenRepository authTokenRepository = Mockito.mock(AuthTokenRepository.class);
+        when(authTokenRepository.save(any(AuthToken.class))).thenAnswer(i -> i.getArgument(0));
 
-        // Membuat instance AuthToken dengan repository palsu
-        AuthTokenService authTokenService = new AuthTokenService(authTokenRepository);
-        assertTrue(authTokenService != null);
+        AuthToken result = authTokenService.createToken(userId);
 
-        // Menguji createAuthToken
-        {
-            Mockito.when(authTokenRepository.save(Mockito.any(AuthToken.class))).thenReturn(authToken);
+        assertNotNull(result);
+        assertNotNull(result.getToken());
+        assertEquals(userId, result.getUserId());
+    }
 
-            AuthToken result = authTokenService.createAuthToken(authToken);
-            assertTrue(result != null);
-            assertEquals(authToken.getUserId(), result.getUserId());
-            assertEquals(authToken.getToken(), result.getToken());
-        }
+    @Test
+    void testValidateToken_Success() {
+        String tokenStr = "valid-token";
+        AuthToken mockToken = new AuthToken(UUID.randomUUID(), tokenStr);
+        mockToken.setExpiresAt(LocalDateTime.now().plusHours(1)); // Belum expired
 
-        // Menguji findUserToken
-        {
-            Mockito.when(authTokenRepository.findUserToken(userId, "token")).thenReturn(authToken);
+        when(authTokenRepository.findByToken(tokenStr)).thenReturn(Optional.of(mockToken));
 
-            AuthToken result = authTokenService.findUserToken(userId, "token");
-            assertTrue(result != null);
-            assertEquals(authToken.getUserId(), result.getUserId());
-            assertEquals(authToken.getToken(), result.getToken());
-        }
+        AuthToken result = authTokenService.validateToken(tokenStr);
+        assertNotNull(result);
+    }
 
-        // Menguji deleteAuthToken
-        {
-            Mockito.doNothing().when(authTokenRepository).deleteByUserId(userId);
+    @Test
+    void testValidateToken_Expired() {
+        String tokenStr = "expired-token";
+        AuthToken mockToken = new AuthToken(UUID.randomUUID(), tokenStr);
+        mockToken.setExpiresAt(LocalDateTime.now().minusHours(1)); // Sudah expired
 
-            authTokenService.deleteAuthToken(userId);
-            Mockito.verify(authTokenRepository, Mockito.times(1)).deleteByUserId(userId);
-        }
+        when(authTokenRepository.findByToken(tokenStr)).thenReturn(Optional.of(mockToken));
+
+        AuthToken result = authTokenService.validateToken(tokenStr);
+        assertNull(result, "Token expired harus return null");
     }
 }

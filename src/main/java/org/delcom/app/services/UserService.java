@@ -1,53 +1,55 @@
 package org.delcom.app.services;
 
-import java.util.UUID;
-
+import org.delcom.app.dto.LoginForm;
+import org.delcom.app.dto.RegisterForm;
 import org.delcom.app.entities.User;
 import org.delcom.app.repositories.UserRepository;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class UserService {
-    private final UserRepository userRepository;
 
-    public UserService(UserRepository userRepository) {
-        this.userRepository = userRepository;
-    }
+    @Autowired
+    private UserRepository userRepository;
 
-    @Transactional
-    public User createUser(String name, String email, String password) {
-        User user = new User(name, email, password);
-        return userRepository.save(user);
-    }
+    // Penting: jangan instantiate BCrypt sendiri
+    @Autowired
+    private PasswordEncoder passwordEncoder;
 
-    public User getUserByEmail(String email) {
-        return userRepository.findFirstByEmail(email).orElse(null);
-    }
-
-    public User getUserById(UUID id) {
-        return userRepository.findById(id).orElse(null);
-    }
-
-    @Transactional
-    public User updateUser(UUID id, String name, String email) {
-        User user = userRepository.findById(id).orElse(null);
-        if (user == null) {
-            return null;
+    // REGISTER
+    public User register(RegisterForm form) {
+        if (userRepository.existsByEmail(form.getEmail())) {
+            throw new RuntimeException("Email sudah terdaftar!");
         }
-        user.setName(name);
-        user.setEmail(email);
+
+        User user = new User();
+        user.setName(form.getName());
+        user.setEmail(form.getEmail());
+        user.setRole(form.getRole());
+
+        // pakai encoder DI (bisa di-mock)
+        user.setPassword(passwordEncoder.encode(form.getPassword()));
+
         return userRepository.save(user);
     }
 
-    @Transactional
-    public User updatePassword(UUID id, String newPassword) {
-        User user = userRepository.findById(id).orElse(null);
-        if (user == null) {
-            return null;
+    // LOGIN versi LoginForm (dipakai controller)
+    public User login(LoginForm form) {
+        return login(form.getEmail(), form.getPassword());
+    }
+
+    // LOGIN versi email & password (dipakai internal)
+    public User login(String email, String rawPassword) {
+
+        User u = userRepository.findByEmail(email)
+                .orElseThrow(() -> new RuntimeException("User tidak ditemukan!"));
+
+        if (!passwordEncoder.matches(rawPassword, u.getPassword())) {
+            throw new RuntimeException("Password salah!");
         }
-        user.setPassword(newPassword);
-        return userRepository.save(user);
-    }
 
+        return u;
+    }
 }

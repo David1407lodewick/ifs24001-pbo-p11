@@ -1,16 +1,36 @@
 package org.delcom.app.configs;
 
-import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
 
-public class ApiResponseTests {
+class ApiResponseTests {
+
     @Test
-    @DisplayName("Menggunakan konstruktor ApiResponse dengan benar")
-    void testMenggunakanKonstruktorApiResponse() throws Exception {
-        ApiResponse<String> response = new ApiResponse<>("success", "Operasi berhasil", "Data hasil");
+    void testSuccessResponse() {
+        // Test respon sukses dengan data
+        ApiResponse<String> response = ApiResponse.success("Data Masuk");
+        
+        assertEquals(200, response.getStatus());
+        assertEquals("Success", response.getMessage());
+        assertEquals("Data Masuk", response.getData());
+    }
 
-        assert (response.getStatus().equals("success"));
-        assert (response.getMessage().equals("Operasi berhasil"));
-        assert (response.getData().equals("Data hasil"));
+    @Test
+    void testErrorResponse() {
+        // Test respon error
+        ApiResponse<Object> response = ApiResponse.error(404, "Data hilang");
+
+        assertEquals(404, response.getStatus());
+        assertEquals("Data hilang", response.getMessage());
+        assertNull(response.getData());
+    }
+    
+    @Test
+    void testCustomMessage() {
+        ApiResponse<String> response = ApiResponse.success("Login Berhasil", "Token123");
+        
+        assertEquals(200, response.getStatus());
+        assertEquals("Login Berhasil", response.getMessage());
+        assertEquals("Token123", response.getData());
     }
 }

@@ -1,161 +1,113 @@
 package org.delcom.app.interceptors;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.Mockito.when;
-
-import java.io.PrintWriter;
-import java.io.StringWriter;
-import java.util.Date;
-import java.util.UUID;
-
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import org.delcom.app.configs.AuthContext;
 import org.delcom.app.entities.AuthToken;
 import org.delcom.app.entities.User;
+import org.delcom.app.repositories.UserRepository;
 import org.delcom.app.services.AuthTokenService;
-import org.delcom.app.services.UserService;
-import org.delcom.app.utils.JwtUtil;
-import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.mockito.Mockito;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
 
-import io.jsonwebtoken.Jwts;
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
+import java.util.Optional;
+import java.util.UUID;
 
-public class AuthInterceptorTests {
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
+
+@ExtendWith(MockitoExtension.class)
+class AuthInterceptorTests {
+
+    @Mock
+    private AuthTokenService authTokenService;
+
+    @Mock
+    private UserRepository userRepository;
+
+    @Mock
+    private AuthContext authContext;
+
+    @Mock
+    private HttpServletRequest request;
+
+    @Mock
+    private HttpServletResponse response;
+
+    @Mock
+    private Object handler;
+
+    @InjectMocks
+    private AuthInterceptor authInterceptor;
 
     @Test
-    @DisplayName("Pengujian AuthInterceptor dengan berbagai skenario")
-    public void testVariousAuthInterceptor() throws Exception {
-
+    void testPreHandle_WithValidToken() throws Exception {
+        // 1. SETUP DATA
+        String tokenString = "valid-token-123";
         UUID userId = UUID.randomUUID();
-        String bearerToken = JwtUtil.generateToken(userId);
-        AuthToken authToken = new AuthToken(userId, bearerToken);
+        
+        AuthToken mockToken = new AuthToken(userId, tokenString);
+        User mockUser = new User();
+        mockUser.setId(userId);
+        mockUser.setName("Test User");
 
-        User user = new User("testuser", "testuser@example.com");
-        user.setId(userId);
+        // 2. SIMULASI REQUEST & DATABASE
+        // Pura-pura request membawa header Authorization
+        when(request.getHeader("Authorization")).thenReturn("Bearer " + tokenString);
+        
+        // Pura-pura service memvalidasi token sukses
+        when(authTokenService.validateToken(tokenString)).thenReturn(mockToken);
+        
+        // Pura-pura database menemukan user
+        when(userRepository.findById(userId)).thenReturn(Optional.of(mockUser));
 
-        // Mock AuthTokenService
-        AuthTokenService authTokenService = Mockito.mock(AuthTokenService.class);
+        // 3. JALANKAN INTERCEPTOR
+        boolean result = authInterceptor.preHandle(request, response, handler);
 
-        // Mock UserService
-        UserService userService = Mockito.mock(UserService.class);
+        // 4. VERIFIKASI
+        assertTrue(result); // Request harus diteruskan (return true)
+        
+        // Pastikan User diset ke AuthContext
+        verify(authContext, times(1)).setCurrentUser(mockUser);
+    }
 
-        // Mock HttpServletRequest
-        HttpServletRequest request = Mockito.mock(HttpServletRequest.class);
+    @Test
+    void testPreHandle_WithInvalidToken() throws Exception {
+        // 1. SETUP: Token Ngawur
+        String tokenString = "invalid-token";
 
-        // Mock HttpServletResponse
-        HttpServletResponse response = Mockito.mock(HttpServletResponse.class);
-        Mockito.when(response.getWriter()).thenReturn(new PrintWriter(new StringWriter()));
+        // 2. SIMULASI
+        when(request.getHeader("Authorization")).thenReturn("Bearer " + tokenString);
+        
+        // Service bilang token null (tidak valid)
+        when(authTokenService.validateToken(tokenString)).thenReturn(null);
 
-        // Instance AuthInterceptor dengan service palsu
-        AuthInterceptor authInterceptor = new AuthInterceptor();
-        authInterceptor.authTokenService = authTokenService;
-        authInterceptor.userService = userService;
-        authInterceptor.authContext = new AuthContext();
+        // 3. JALANKAN
+        boolean result = authInterceptor.preHandle(request, response, handler);
 
-        // Menguji method preHandle yang berhasil
-        {
-            // Mocking behavior dari authTokenService
-            when(authTokenService.findUserToken(Mockito.any(UUID.class), Mockito.anyString()))
-                    .thenReturn(authToken);
+        // 4. VERIFIKASI
+        assertTrue(result); // Tetap true (karena security level controller yang nolak nanti)
+        
+        // Pastikan AuthContext TIDAK diisi
+        verify(authContext, never()).setCurrentUser(any());
+        // Database user tidak boleh dipanggil
+        verify(userRepository, never()).findById(any());
+    }
 
-            // Mocking behavior dari userService
-            when(userService.getUserById(userId)).thenReturn(user);
+    @Test
+    void testPreHandle_NoToken() throws Exception {
+        // 1. SETUP: Tidak ada header
+        when(request.getHeader("Authorization")).thenReturn(null);
 
-            // Mocking behavior dari request
-            when(request.getRequestURI()).thenReturn("/api/users/me");
-            when(request.getHeader("Authorization")).thenReturn("Bearer " + bearerToken);
+        // 2. JALANKAN
+        boolean result = authInterceptor.preHandle(request, response, handler);
 
-            boolean isPublic = authInterceptor.preHandle(request, response, null);
-            assertTrue(isPublic);
-        }
-
-        // Menguji method preHandle yang berhasil dengan path public
-        {
-            // Mocking behavior dari request
-            when(request.getRequestURI()).thenReturn("/api/auth");
-            boolean isPublic = authInterceptor.preHandle(request, response, null);
-            assertTrue(isPublic);
-
-            when(request.getRequestURI()).thenReturn("/error");
-            isPublic = authInterceptor.preHandle(request, response, null);
-            assertTrue(isPublic);
-        }
-
-        // Menguji method preHandle yang tidak valid dengan token null
-        {
-            // Mocking behavior dari request
-            when(request.getRequestURI()).thenReturn("/api/users/me");
-
-            // Header Authorization null
-            when(request.getHeader("Authorization")).thenReturn(null);
-            boolean isAuth = authInterceptor.preHandle(request, response, null);
-            assertEquals(false, isAuth);
-
-            // Header Authorization kosong
-            when(request.getHeader("Authorization")).thenReturn("");
-            isAuth = authInterceptor.preHandle(request, response, null);
-            assertEquals(false, isAuth);
-
-            // Header Authorization empty
-            when(request.getHeader("Authorization")).thenReturn("Bearer ");
-            isAuth = authInterceptor.preHandle(request, response, null);
-            assertEquals(false, isAuth);
-
-            // Header Authorization tidak valid
-            when(request.getHeader("Authorization")).thenReturn("Bearer invalid_token");
-            isAuth = authInterceptor.preHandle(request, response, null);
-            assertEquals(false, isAuth);
-        }
-
-        // Menguji method preHandle dengan extract user id gagal
-        {
-            String invalidToken = Jwts.builder()
-                    .subject(userId.toString() + "invalid")
-                    .issuedAt(new Date(System.currentTimeMillis() - 1000 * 60 * 60 * 3)) // 3 jam yang lalu
-                    .expiration(new Date(System.currentTimeMillis() - 1000 * 60 * 60 * 1)) // expired 1 jam yang lalu
-                    .signWith(JwtUtil.getKey()) // Perlu menambahkan method getKey() di JwtUtil
-                    .compact();
-
-            // Mocking behavior dari request
-            when(request.getRequestURI()).thenReturn("/api/users/me");
-            when(request.getHeader("Authorization")).thenReturn("Bearer " + invalidToken);
-
-            boolean isAuth = authInterceptor.preHandle(request, response, null);
-            assertEquals(false, isAuth);
-        }
-
-        // Menguji method preHandle yang tidak valid dengan token tidak ditemukan
-        {
-            // Mocking behavior dari request
-            when(request.getRequestURI()).thenReturn("/api/users/me");
-            when(request.getHeader("Authorization")).thenReturn("Bearer " + bearerToken);
-
-            // Token tidak ditemukan di database
-            when(authTokenService.findUserToken(Mockito.any(UUID.class), Mockito.anyString()))
-                    .thenReturn(null);
-
-            boolean isPublic = authInterceptor.preHandle(request, response, null);
-            assertEquals(false, isPublic);
-        }
-
-        // Menguji method preHandle yang tidak valid dengan user tidak ditemukan
-        {
-            // Mocking behavior dari request
-            when(request.getRequestURI()).thenReturn("/api/users/me");
-            when(request.getHeader("Authorization")).thenReturn("Bearer " + bearerToken);
-
-            // Mocking behavior dari authTokenService
-            when(authTokenService.findUserToken(Mockito.any(UUID.class), Mockito.anyString()))
-                    .thenReturn(authToken);
-
-            // User tidak ditemukan
-            when(userService.getUserById(userId)).thenReturn(null);
-
-            boolean isPublic = authInterceptor.preHandle(request, response, null);
-            assertEquals(false, isPublic);
-        }
+        // 3. VERIFIKASI
+        assertTrue(result);
+        verify(authContext, never()).setCurrentUser(any());
     }
 }
