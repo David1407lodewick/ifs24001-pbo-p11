@@ -1,48 +1,31 @@
 package org.delcom.app.entities;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-
-import java.util.UUID;
-
-import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import java.time.LocalDateTime;
+import java.util.UUID;
+import static org.junit.jupiter.api.Assertions.*;
 
-public class AuthTokenTests {
+class AuthTokenTests {
+
     @Test
-    @DisplayName("Memembuat instance dari kelas AuthToken")
-    void testMembuatInstanceAuthToken() throws Exception {
-        // AuthToken dengan userId dan token
-        {
-            AuthToken authToken = new AuthToken(UUID.randomUUID(), "token123");
+    void testTokenCreationAndExpiration() {
+        UUID userId = UUID.randomUUID();
+        AuthToken token = new AuthToken(userId, "token-string-123");
 
-            assertEquals("token123", authToken.getToken());
-            assertTrue(authToken.getUserId() != null);
-        }
+        // Trigger PrePersist manual jika testing tanpa database
+        // Atau kita set manual untuk simulasi
+        token.setExpiresAt(LocalDateTime.now().plusDays(1));
 
-        // AuthToken dengan nilai default
-        {
-            AuthToken authToken = new AuthToken();
+        assertNotNull(token.getToken());
+        assertFalse(token.isExpired(), "Token baru seharusnya tidak expired");
+    }
 
-            assertEquals(null, authToken.getId());
-            assertEquals(null, authToken.getToken());
-            assertEquals(null, authToken.getUserId());
-        }
+    @Test
+    void testExpiredLogic() {
+        AuthToken token = new AuthToken();
+        // Method ini sekarang sudah bisa dipanggil karena sudah ditambahkan di Entity
+        token.setExpiresAt(LocalDateTime.now().minusDays(1));
 
-        // AuthToken dengan setNilai
-        {
-            AuthToken authToken = new AuthToken();
-            UUID generatedId = UUID.randomUUID();
-            UUID generatedUserId = UUID.randomUUID();
-            authToken.setId(generatedId);
-            authToken.setUserId(generatedUserId);
-            authToken.setToken("Set Token");
-            authToken.onCreate();
-
-            assertEquals(authToken.getId(), generatedId);
-            assertEquals(authToken.getUserId(), generatedUserId);
-            assertEquals(authToken.getToken(), "Set Token");
-            assertTrue(authToken.getCreatedAt() != null);
-        }
+        assertTrue(token.isExpired(), "Token dengan tanggal lampau harusnya expired");
     }
 }

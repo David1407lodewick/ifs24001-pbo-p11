@@ -4,26 +4,41 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public class ApiResponse<T> {
-    private String status;
+    private int status;
     private String message;
     private T data;
 
-    public ApiResponse(String status, String message, T data) {
+    // Constructor Sukses
+    public ApiResponse(int status, String message, T data) {
         this.status = status;
         this.message = message;
         this.data = data;
     }
 
-    // Getter & Setter
-    public String getStatus() {
-        return status;
+    // Constructor Sukses tanpa data
+    public ApiResponse(int status, String message) {
+        this.status = status;
+        this.message = message;
     }
 
-    public String getMessage() {
-        return message;
+    // Static Helper Methods
+    public static <T> ApiResponse<T> success(T data) {
+        return new ApiResponse<>(200, "Success", data);
     }
 
-    public T getData() {
-        return data;
+    public static <T> ApiResponse<T> success(String message, T data) {
+        return new ApiResponse<>(200, message, data);
     }
+
+    public static ApiResponse<Object> error(int status, String message) {
+        return new ApiResponse<>(status, message);
+    }
+
+    // Getters Setters
+    public int getStatus() { return status; }
+    public void setStatus(int status) { this.status = status; }
+    public String getMessage() { return message; }
+    public void setMessage(String message) { this.message = message; }
+    public T getData() { return data; }
+    public void setData(T data) { this.data = data; }
 }

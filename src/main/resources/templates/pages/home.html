@@ -1,202 +1,178 @@
 <!DOCTYPE html>
-<html
-  xmlns:th="http://www.thymeleaf.org"
-  xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
-  layout:decorate="~{layouts/base}"
-  lang="id"
->
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Dashboard - Todo List</title>
-  </head>
-  <body>
-    <div layout:fragment="content" class="mt-4">
-      
-      <!-- 1. Header & Navigasi Antar Fitur -->
-      <div class="d-flex justify-content-between align-items-center mb-4 p-3 bg-white shadow-sm rounded">
-        <div class="d-flex align-items-center gap-3">
-            <!-- Menu Navigasi -->
-            <a th:href="@{/}" class="btn btn-primary">
-                <i class="bi bi-list-check"></i> Todo List
-            </a>
-            <a th:href="@{/cash-flows}" class="btn btn-outline-success">
-                <i class="bi bi-wallet2"></i> Cash Flow
-            </a>
-        </div>
+<html lang="id" xmlns:th="http://www.thymeleaf.org" 
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layouts/base}">
+
+<head>
+    <title>Beranda</title>
+    <style>
+        .hero-section {
+            background: linear-gradient(rgba(0,0,0,0.6), rgba(0,0,0,0.6)), url('https://source.unsplash.com/1600x900/?university,campus');
+            background-size: cover;
+            background-position: center;
+            color: white;
+            padding: 100px 0;
+            border-radius: 0 0 20px 20px;
+            margin-bottom: 40px;
+        }
+        .event-card {
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+            height: 100%;
+            border: none;
+            border-radius: 12px;
+            overflow: hidden;
+        }
+        .event-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 20px rgba(0,0,0,0.15);
+        }
+        .event-img-container {
+            height: 200px;
+            overflow: hidden;
+            background-color: #eee;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .event-img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        .category-badge {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            font-size: 0.8rem;
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- ISI KONTEN UTAMA -->
+    <div layout:fragment="content">
         
-        <div class="d-flex align-items-center gap-3">
-            <span class="fw-bold text-secondary">
-                <i class="bi bi-person-circle"></i> Hay, [[${auth.name}]]
-            </span>
-            <a th:href="@{/auth/logout}" class="btn btn-sm btn-outline-danger">
-                <i class="bi bi-box-arrow-right"></i> Keluar
-            </a>
-        </div>
-      </div>
+        <!-- 1. Hero / Banner Atas -->
+        <section class="hero-section text-center">
+            <div class="container">
+                <h1 class="display-4 fw-bold">Sistem Informasi Acara Kampus</h1>
+                <p class="lead mb-4">Temukan, Ikuti, dan Kembangkan Potensimu Melalui Berbagai Kegiatan Seru!</p>
+                <a href="#event-list" class="btn btn-warning btn-lg px-5 rounded-pill fw-bold">Jelajahi Acara</a>
+            </div>
+        </section>
 
-      <!-- 2. Notifikasi (Alerts) -->
-      <div th:if="${success}" class="alert alert-success alert-dismissible fade show" role="alert">
-        <i class="bi bi-check-circle-fill me-2"></i> <span th:text="${success}"></span>
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-      </div>
-      <div th:if="${error}" class="alert alert-danger alert-dismissible fade show" role="alert">
-        <i class="bi bi-exclamation-triangle-fill me-2"></i> <span th:text="${error}"></span>
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-      </div>
+        <!-- 2. Daftar Acara -->
+        <div class="container mb-5" id="event-list">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h3 class="fw-bold border-start border-5 border-primary ps-3">Acara Terbaru</h3>
+                <!-- Filter Kategori (Opsional UI) -->
+                <div>
+                    <span class="badge bg-secondary">Semua</span>
+                    <span class="badge bg-outline-secondary text-dark border">Seminar</span>
+                    <span class="badge bg-outline-secondary text-dark border">Lomba</span>
+                </div>
+            </div>
 
-      <!-- 3. Konten Utama (Todo List) -->
-      <div class="card shadow-sm border-0">
-        <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
-          <h5 class="mb-0"><i class="bi bi-journal-text me-2"></i>Daftar Todo List</h5>
-          <button
-            class="btn btn-light btn-sm text-primary fw-bold"
-            data-bs-toggle="modal"
-            data-bs-target="#addTodoModal"
-          >
-            <i class="bi bi-plus-lg"></i> Tambah Todo
-          </button>
+            <!-- Tempat Kartu Acara akan di-inject oleh JavaScript -->
+            <div class="row g-4" id="eventsContainer">
+                <div class="col-12 text-center py-5">
+                    <div class="spinner-border text-primary" role="status"></div>
+                    <p class="mt-2 text-muted">Memuat data acara...</p>
+                </div>
+            </div>
         </div>
-        
-        <div class="card-body p-0">
-          <div class="table-responsive">
-            <table class="table table-hover table-striped mb-0 align-middle">
-              <thead class="table-light">
-                <tr>
-                  <th class="ps-4">No</th>
-                  <th>Judul</th>
-                  <th>Dibuat pada</th>
-                  <th>Status</th>
-                  <th class="text-center">Tindakan</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr th:each="todo, status : ${todos}">
-                  <td class="ps-4" th:text="${status.index + 1}"></td>
-                  <td>
-                    <span th:text="${todo.title}" class="fw-bold d-block"></span>
-                    <small class="text-muted" th:text="${#strings.abbreviate(todo.description, 50)}"></small>
-                  </td>
-                  <td>
-                    <small class="d-block text-muted">Dibuat: <span th:text="${#temporals.format(todo.createdAt, 'dd MMM yyyy, HH:mm')}"></span></small>
-                    <small class="d-block text-muted" th:if="${todo.updatedAt != todo.createdAt}">Diubah: <span th:text="${#temporals.format(todo.updatedAt, 'dd MMM yyyy, HH:mm')}"></span></small>
-                  </td>
-                  <td>
-                    <span th:if="${todo.finished}" class="badge bg-success rounded-pill">
-                        <i class="bi bi-check-circle"></i> Selesai
-                    </span>
-                    <span th:unless="${todo.finished}" class="badge bg-warning text-dark rounded-pill">
-                        <i class="bi bi-hourglass-split"></i> Proses
-                    </span>
-                  </td>
-                  <td class="text-center">
-                    <div class="btn-group btn-group-sm">
-                        <a th:href="@{/todos/{todoId}(todoId=${todo.id})}" class="btn btn-outline-info" title="Detail">
-                          <i class="bi bi-eye"></i>
-                        </a>
-                        <button
-                          th:id="|editTodoButton_${todo.id}|"
-                          th:attr="onclick=|prepareEditTodo(`${todo.id}`, `${todo.title}`, `${todo.description}`, ${todo.finished})|"
-                          class="btn btn-outline-warning" title="Edit">
-                          <i class="bi bi-pencil"></i>
-                        </button>
-                        <button
-                          th:id="|deleteTodoButton_${todo.id}|"
-                          th:attr="onclick=|prepareDeleteTodo(`${todo.id}`, `${todo.title}`)|"
-                          class="btn btn-outline-danger" title="Hapus">
-                          <i class="bi bi-trash"></i>
-                        </button>
-                    </div>
-                  </td>
-                </tr>
-                <tr th:if="${#lists.isEmpty(todos)}">
-                  <td colspan="5" class="text-center py-5 text-muted">
-                    <i class="bi bi-clipboard-x display-4 d-block mb-3"></i>
-                    Belum ada data todo yang tersedia.
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-
-      <!-- Modals -->
-      <div th:replace="~{models/todos/add :: addTodoModal}"></div>
-      <div th:replace="~{models/todos/edit :: editTodoModal}"></div>
-      <div th:replace="~{models/todos/delete :: deleteTodoModal}"></div>
     </div>
 
-    <!-- Scripts -->
-    <script layout:fragment="others-js">
-      function prepareEditTodo(id, title, description, finished) {
-        /* Set nilai pada form edit */
-        const elId = document.getElementById("editTodoId");
-        const elTitle = document.getElementById("editTodoTitle");
-        const elDesc = document.getElementById("editTodoDescription");
-        const elFin = document.getElementById("editTodoFinished");
+    <!-- SCRIPT KHUSUS HALAMAN INI -->
+    <th:block layout:fragment="scripts">
+        <script>
+            document.addEventListener("DOMContentLoaded", function() {
+                loadEvents();
+            });
 
-        if(elId) elId.value = id;
-        if(elTitle) elTitle.value = title;
-        if(elDesc) elDesc.value = description;
-        if(elFin) elFin.value = finished ? "1" : "0";
+            async function loadEvents() {
+                try {
+                    // 1. Panggil API Backend
+                    const response = await fetch('/api/events');
+                    
+                    if (!response.ok) throw new Error("Gagal mengambil data");
 
-        /* Tampilkan modal */
-        var editModal = new bootstrap.Modal(
-          document.getElementById("editTodoModal")
-        );
-        editModal.show();
-      }
+                    const events = await response.json();
+                    const container = document.getElementById('eventsContainer');
+                    
+                    // 2. Jika data kosong
+                    if (events.length === 0) {
+                        container.innerHTML = `
+                            <div class="col-12 text-center py-5">
+                                <i class="fas fa-calendar-times fa-3x text-muted mb-3"></i>
+                                <h4>Belum ada acara yang tersedia.</h4>
+                            </div>`;
+                        return;
+                    }
 
-      function prepareDeleteTodo(id, title) {
-        /* Set nilai pada form delete */
-        const elId = document.getElementById("deleteTodoId");
-        const elTitle = document.getElementById("deleteTodoTitle");
+                    // 3. Render HTML Card untuk setiap acara
+                    let htmlContent = '';
+                    events.forEach(event => {
+                        // Tentukan gambar (Pakai default jika null)
+                        const imgUrl = event.posterUrl 
+                                     ? `/uploads/${event.posterUrl}` 
+                                     : 'https://placehold.co/600x400?text=No+Image';
 
-        if(elId) elId.value = id;
-        if(elTitle) elTitle.innerText = title;
+                        // Format Tanggal
+                        const dateObj = new Date(event.eventDate);
+                        const dateStr = dateObj.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+                        const timeStr = dateObj.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
 
-        /* Tampilkan modal */
-        var deleteModal = new bootstrap.Modal(
-          document.getElementById("deleteTodoModal")
-        );
-        deleteModal.show();
-      }
+                        htmlContent += `
+                        <div class="col-md-4 col-sm-6">
+                            <div class="card event-card">
+                                <div class="event-img-container position-relative">
+                                    <img src="${imgUrl}" class="event-img" alt="${event.title}">
+                                    <span class="badge bg-primary category-badge rounded-pill shadow-sm">${event.category}</span>
+                                </div>
+                                <div class="card-body d-flex flex-column">
+                                    <h5 class="card-title fw-bold text-truncate" title="${event.title}">${event.title}</h5>
+                                    
+                                    <div class="text-muted small mb-2">
+                                        <i class="fas fa-calendar-alt me-1 text-warning"></i> ${dateStr} • ${timeStr} WIB
+                                    </div>
+                                    <div class="text-muted small mb-3">
+                                        <i class="fas fa-map-marker-alt me-1 text-danger"></i> ${event.location || 'Online / Kampus'}
+                                    </div>
 
-      document.addEventListener("DOMContentLoaded", function () {
-        /* Cek apakah modal add perlu dibuka otomatis */
-        var addTodoModalOpen = "[[${addTodoModalOpen}]]" === "true";
-        if (addTodoModalOpen) {
-          var addModal = new bootstrap.Modal(
-            document.getElementById("addTodoModal")
-          );
-          addModal.show();
-        }
+                                    <p class="card-text small text-secondary flex-grow-1" style="display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">
+                                        ${event.description}
+                                    </p>
 
-        /* Cek apakah modal edit perlu dibuka otomatis */
-        var editTodoModalOpen = "[[${editTodoModalOpen}]]" === "true";
-        if (editTodoModalOpen) {
-          const editTodoModalId = "[[${editTodoModalId}]]";
-          const buttonEdit = document.getElementById(
-            `editTodoButton_${editTodoModalId}`
-          );
-          if (buttonEdit) {
-            buttonEdit.click();
-          }
-        }
+                                    <hr class="my-2">
+                                    <div class="d-flex justify-content-between align-items-center">
+                                        <small class="fw-bold text-success">
+                                            <i class="fas fa-users"></i> Sisa Kuota: ${event.quota}
+                                        </small>
+                                        <!-- Tombol Detail (Belum ada halaman detail, sementara alert dulu atau link dummy) -->
+                                        <button class="btn btn-outline-primary btn-sm rounded-pill px-3" onclick="alert('Fitur detail akan segera hadir!')">
+                                            Lihat Detail
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        `;
+                    });
 
-        /* Cek apakah modal delete perlu dibuka otomatis */
-        var deleteTodoModalOpen = "[[${deleteTodoModalOpen}]]" === "true";
-        if (deleteTodoModalOpen) {
-          const deleteTodoModalId = "[[${deleteTodoModalId}]]";
-          const buttonDelete = document.getElementById(
-            `deleteTodoButton_${deleteTodoModalId}`
-          );
-          if (buttonDelete) {
-            buttonDelete.click();
-          }
-        }
-      });
-    </script>
-  </body>
+                    container.innerHTML = htmlContent;
+
+                } catch (error) {
+                    console.error(error);
+                    document.getElementById('eventsContainer').innerHTML = `
+                        <div class="col-12 text-center text-danger py-5">
+                            <p>Gagal memuat data acara. Pastikan server backend berjalan.</p>
+                        </div>`;
+                }
+            }
+        </script>
+    </th:block>
+
+</body>
 </html>

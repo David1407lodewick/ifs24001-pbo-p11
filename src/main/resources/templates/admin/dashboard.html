@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <title>Dashboard Admin</title>
+    <!-- Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Chart.js untuk Grafik -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        .sidebar { min-height: 100vh; background: #212529; color: white; }
+        .nav-link { color: rgba(255,255,255,0.8); }
+        .nav-link:hover { color: white; background: rgba(255,255,255,0.1); }
+    </style>
+</head>
+<body>
+    <div class="d-flex">
+        <!-- Sidebar Menu -->
+        <div class="sidebar p-3 d-none d-md-block" style="width: 250px;">
+            <h4 class="mb-4 text-center text-warning">⚙️ Admin Panel</h4>
+            <ul class="nav flex-column">
+                <li class="nav-item mb-2"><a href="#" class="nav-link active">📊 Dashboard</a></li>
+                <li class="nav-item mb-2"><a href="/" class="nav-link">🏠 Lihat Web Utama</a></li>
+                <li class="nav-item mt-5">
+                    <button onclick="logout()" class="btn btn-danger w-100">Logout</button>
+                </li>
+            </ul>
+        </div>
+
+        <!-- Main Content -->
+        <div class="flex-grow-1 p-4 bg-light">
+            <!-- Header Mobile -->
+            <div class="d-md-none mb-3 d-flex justify-content-between">
+                <h4>Dashboard</h4>
+                <button onclick="logout()" class="btn btn-sm btn-danger">Logout</button>
+            </div>
+
+            <h2 class="mb-4">Statistik & Data</h2>
+
+            <!-- 1. CHART STATISTIK -->
+            <div class="row mb-4">
+                <div class="col-md-4">
+                    <div class="card border-0 shadow-sm p-3 h-100">
+                        <h6 class="text-muted">Acara per Kategori</h6>
+                        <canvas id="categoryChart"></canvas>
+                    </div>
+                </div>
+                <div class="col-md-8">
+                    <div class="card border-0 shadow-sm p-3 h-100">
+                        <h6 class="text-muted">Statistik Peserta Bulanan</h6>
+                        <canvas id="monthChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 2. TOMBOL AKSI & JUDUL -->
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5 class="text-secondary">📁 Kelola Data Acara</h5>
+                <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modalAdd">
+                    + Tambah Acara Baru
+                </button>
+            </div>
+
+            <!-- 3. TABEL DATA -->
+            <div class="card border-0 shadow-sm">
+                <div class="card-body p-0">
+                    <table class="table table-hover mb-0 align-middle">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Poster</th>
+                                <th>Judul Acara</th>
+                                <th>Tanggal</th>
+                                <th>Kategori</th>
+                                <th>Kuota</th>
+                                <th>Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tableData">
+                            <!-- Data akan masuk lewat JavaScript -->
+                            <tr><td colspan="6" class="text-center py-4">Sedang memuat data...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL TAMBAH ACARA -->
+    <div class="modal fade" id="modalAdd" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header bg-primary text-white">
+                    <h5 class="modal-title">Tambah Acara</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="addEventForm">
+                        <div class="mb-2">
+                            <label class="fw-bold small">Judul Acara</label>
+                            <input type="text" name="title" class="form-control" required placeholder="Contoh: Seminar AI">
+                        </div>
+                        <div class="mb-2">
+                            <label class="fw-bold small">Kategori</label>
+                            <select name="category" class="form-control">
+                                <option>Seminar</option>
+                                <option>Lomba</option>
+                                <option>Workshop</option>
+                                <option>Hiburan</option>
+                            </select>
+                        </div>
+                        <div class="mb-2">
+                            <label class="fw-bold small">Tanggal</label>
+                            <!-- Penting: datetime-local mengirim format ISO yang cocok dengan Java -->
+                            <input type="datetime-local" name="eventDate" class="form-control" required>
+                        </div>
+                        <div class="mb-2">
+                            <label class="fw-bold small">Lokasi</label>
+                            <input type="text" name="location" class="form-control" required placeholder="Gedung / Zoom">
+                        </div>
+                        <div class="mb-2">
+                            <label class="fw-bold small">Kuota Peserta</label>
+                            <input type="number" name="quota" class="form-control" required value="50">
+                        </div>
+                        <div class="mb-2">
+                            <label class="fw-bold small">Deskripsi Singkat</label>
+                            <textarea name="description" class="form-control" rows="2"></textarea>
+                        </div>
+                        <div class="mb-3">
+                            <label class="fw-bold small">Upload Poster</label>
+                            <input type="file" name="posterFile" class="form-control" accept="image/*">
+                        </div>
+                        <button type="submit" class="btn btn-primary w-100 py-2">Simpan Data</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bootstrap JS Bundle -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    
+    <!-- SCRIPT LOGIC -->
+    <script>
+        // 1. Cek Login & Token
+        const token = localStorage.getItem('token');
+        if (!token) {
+            alert("Sesi habis, silakan login kembali.");
+            window.location.href = '/login';
+        }
+
+        function logout() { localStorage.clear(); window.location.href = '/login'; }
+
+        // 2. Load Charts (Statistik)
+        async function loadCharts() {
+            try {
+                // Fetch Kategori
+                const resCat = await fetch('/api/dashboard/stats/category', { 
+                    headers: {'Authorization': 'Bearer '+token}
+                });
+                if(resCat.ok) {
+                    const dataCat = await resCat.json();
+                    new Chart(document.getElementById('categoryChart'), {
+                        type: 'doughnut',
+                        data: {
+                            labels: dataCat.map(d => d.label),
+                            datasets: [{ 
+                                data: dataCat.map(d => d.value), 
+                                backgroundColor: ['#FF6384','#36A2EB','#FFCE56', '#4BC0C0'] 
+                            }]
+                        }
+                    });
+                }
+                
+                // Fetch Bulanan (Dummy Chart untuk contoh jika API belum ready)
+                new Chart(document.getElementById('monthChart'), {
+                    type: 'bar',
+                    data: {
+                        labels: ['Jan', 'Feb', 'Mar', 'Apr', 'Mei'],
+                        datasets: [{ 
+                            label: 'Jumlah Acara',
+                            data: [2, 5, 3, 8, 4], 
+                            backgroundColor: '#36A2EB'
+                        }]
+                    }
+                });
+
+            } catch (e) { console.error("Gagal load chart", e); }
+        }
+
+        // 3. Load Table Data
+        async function loadEvents() {
+            try {
+                const res = await fetch('/api/events');
+                const events = await res.json();
+                const tbody = document.getElementById('tableData');
+                
+                if(events.length === 0) {
+                    tbody.innerHTML = `<tr><td colspan="6" class="text-center text-muted py-4">Belum ada data acara</td></tr>`;
+                    return;
+                }
+
+                tbody.innerHTML = '';
+                events.forEach(e => {
+                    const img = e.posterUrl 
+                        ? `<img src="/uploads/${e.posterUrl}" width="50" height="50" class="rounded object-fit-cover">` 
+                        : '<span class="badge bg-secondary">No img</span>';
+                    
+                    const tgl = new Date(e.eventDate).toLocaleDateString('id-ID', {day:'numeric', month:'short', year:'numeric'});
+
+                    tbody.innerHTML += `
+                        <tr>
+                            <td>${img}</td>
+                            <td class="fw-bold">${e.title}</td>
+                            <td>${tgl}</td>
+                            <td><span class="badge bg-info text-dark">${e.category}</span></td>
+                            <td>${e.quota}</td>
+                            <td>
+                                <button class="btn btn-sm btn-outline-danger" onclick="hapusData(${e.id})">
+                                    Hapus
+                                </button>
+                            </td>
+                        </tr>
+                    `;
+                });
+            } catch (e) {
+                console.error("Gagal load table", e);
+            }
+        }
+
+        // 4. Hapus Data
+        async function hapusData(id) {
+            if(!confirm('Yakin ingin menghapus acara ini?')) return;
+            await fetch(`/api/events/${id}`, { 
+                method: 'DELETE', 
+                headers: {'Authorization': 'Bearer '+token} 
+            });
+            loadEvents(); // Refresh tabel
+        }
+
+        // 5. PROSES UPLOAD / TAMBAH ACARA (YANG DIPERBAIKI)
+        document.getElementById('addEventForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const btn = e.target.querySelector('button[type="submit"]');
+            btn.innerHTML = "Sedang Menyimpan...";
+            btn.disabled = true;
+
+            const formData = new FormData(e.target);
+
+            try {
+                const response = await fetch('/api/events', {
+                    method: 'POST',
+                    headers: { 
+                        'Authorization': 'Bearer ' + token 
+                        // Content-Type OTOMATIS diurus browser saat pakai FormData
+                    },
+                    body: formData
+                });
+
+                if (response.ok) {
+                    alert("✅ Acara Berhasil Ditambahkan!");
+                    e.target.reset(); 
+                    
+                    // Tutup Modal
+                    const modalEl = document.getElementById('modalAdd');
+                    const modalInstance = bootstrap.Modal.getInstance(modalEl);
+                    if(modalInstance) modalInstance.hide();
+                    
+                    loadEvents(); // Reload tabel
+                    location.reload(); // Reload halaman agar chart update
+                } else {
+                    const result = await response.json();
+                    alert("❌ Gagal: " + (result.error || "Terjadi kesalahan sistem"));
+                    console.error("Server Error:", result);
+                }
+            } catch (err) {
+                console.error(err);
+                alert("❌ Error koneksi: Pastikan server menyala.");
+            } finally {
+                btn.innerHTML = "Simpan Data";
+                btn.disabled = false;
+            }
+        });
+
+        // Jalankan saat load
+        loadCharts();
+        loadEvents();
+    </script>
+</body>
+</html>

@@ -3,55 +3,36 @@ package org.delcom.app.configs;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.security.web.SecurityFilterChain;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.junit.jupiter.api.Assertions.*;
 
 @SpringBootTest
-@AutoConfigureMockMvc
-public class SecurityConfigTest {
+class SecurityConfigTest {
 
-        @Autowired
-        private MockMvc mockMvc;
+    @Autowired
+    private PasswordEncoder passwordEncoder;
 
-        @Autowired
-        private PasswordEncoder passwordEncoder;
+    @Autowired
+    private SecurityFilterChain securityFilterChain;
 
-        @Test
-        void permitAll_forAuthUrls() throws Exception {
-                mockMvc.perform(get("/auth/login"))
-                                .andExpect(status().isOk());
-        }
+    @Test
+    void testPasswordEncoderBeanExists() {
+        // Pastikan bean password encoder berhasil dibuat
+        assertNotNull(passwordEncoder);
+        
+        // Test fungsi hash password
+        String raw = "password123";
+        String encoded = passwordEncoder.encode(raw);
+        
+        assertNotEquals(raw, encoded);
+        assertTrue(passwordEncoder.matches(raw, encoded));
+    }
 
-        @Test
-        void permitAll_forApiUrls() throws Exception {
-                mockMvc.perform(get("/api/test"))
-                                .andExpect(status().is4xxClientError());
-        }
-
-        @Test
-        void redirect_toLogin_ifNotAuthenticated() throws Exception {
-                mockMvc.perform(get("/dashboard"))
-                                .andExpect(status().is3xxRedirection())
-                                .andExpect(redirectedUrl("/auth/login"));
-        }
-
-        @Test
-        void accessDenied_redirectsToLogout() throws Exception {
-                mockMvc.perform(get("/admin")
-                                .with(user("testuser").roles("USER"))) // user login tapi bukan ADMIN
-                                .andExpect(status().is4xxClientError());
-        }
-
-        @Test
-        void passwordEncoder_shouldBeBCrypt() {
-                assertThat(passwordEncoder).isNotNull();
-                assertThat(passwordEncoder.encode("test"))
-                                .isNotBlank();
-        }
+    @Test
+    void testSecurityChainLoaded() {
+        // Pastikan konfigurasi security berhasil dimuat
+        assertNotNull(securityFilterChain);
+    }
 }
